@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Build the ore blocks' stage sprites, the item sprites, tar's, and the Harvesters' sprites and models.
 
-A block shows one of eight sprites for what is left in it. The ratios at which a block changes
-stage are in fieldworks/ore/amounts.json; what each stage draws is an even step: stage `i` of `n`
+A block shows one of eight sprites for what is left in it. The count is OreStage.COUNT, read from
+the Java source; the ratio at which a block changes stage is in fieldworks/ore/amounts.json and
+draws nothing here (ADR 0014). What each stage draws is an even step: stage `i` of `n`
 keeps `(n - i) / n` of the full sprite's ore, from the outside in, so a thinning block keeps its
 core and each stage is a subset of the one before.
 
@@ -34,12 +35,15 @@ import colorsys
 import json
 import os
 import random
+import re
 import struct
 import sys
 import zlib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 AMOUNTS = os.path.join(ROOT, "src", "main", "resources", "fieldworks", "ore", "amounts.json")
+ORE_STAGE = os.path.join(ROOT, "src", "main", "java", "io", "github", "_5thlayer", "fieldworks", "ore",
+                         "OreStage.java")
 TEXTURES = os.path.join(ROOT, "src", "main", "resources", "assets", "fieldworks", "textures")
 BLOCK_OUT = os.path.join(TEXTURES, "block")
 ORE_OUT = os.path.join(BLOCK_OUT, "ore")
@@ -239,7 +243,7 @@ def source_art(resource):
     return recoloured_art(resource) if resource in RECOLOURED else art(SOURCED[resource])
 
 
-def sourced_sprites(resource, ratios):
+def sourced_sprites(resource, stages):
     """One sprite per stage from a borrowed full sprite: the ore shrinks toward its centre."""
     source = source_art(resource)
     saturation, value, *bright = ORE_PIXEL[resource]
@@ -265,9 +269,9 @@ def sourced_sprites(resource, ratios):
         return source[near[2][1]][near[2][0]]
 
     out = []
-    for stage in range(len(ratios)):
+    for stage in range(stages):
         pixels = [[p[:] for p in row] for row in source]
-        for x, y in ore[kept(len(ore), stage, len(ratios)):]:
+        for x, y in ore[kept(len(ore), stage, stages):]:
             pixels[y][x] = fill((x, y))
         out.append(png(pixels))
     return out
@@ -283,7 +287,7 @@ def shade(colour, delta):
     return [max(0, min(255, value + delta)) for value in colour] + [255]
 
 
-def boulder_sprites(resource, ratios):
+def boulder_sprites(resource, stages):
     """One sprite per stage: boulders lit from the upper left on the grey matrix, going whole and
     from the outside in."""
     light, body_colour, shadow_colour = BOULDERS[resource]
@@ -311,9 +315,9 @@ def boulder_sprites(resource, ratios):
     boulders.sort(key=lambda b: b[0])
 
     out = []
-    for stage in range(len(ratios)):
+    for stage in range(stages):
         pixels = [row[:] for row in ground]
-        for _, drawn in boulders[:kept(len(boulders), stage, len(ratios))]:
+        for _, drawn in boulders[:kept(len(boulders), stage, stages)]:
             for (x, y), colour in drawn.items():
                 pixels[y][x] = colour
         out.append(png(pixels))
@@ -595,16 +599,26 @@ def harvester_blockstates():
     return states
 
 
+def stage_count():
+    """OreStage.COUNT, so the sprites and the blockstate property agree on one number."""
+    with open(ORE_STAGE, encoding="utf-8") as handle:
+        found = re.search(r"\bint COUNT = (\d+);", handle.read())
+    if not found:
+        sys.exit(f"no `int COUNT = <n>;` in {os.path.relpath(ORE_STAGE, ROOT)}")
+    count = int(found.group(1))
+    if count < 2:
+        sys.exit(f"OreStage.COUNT is {count}; there is nothing to render")
+    return count
+
+
 def build():
     with open(AMOUNTS, encoding="utf-8") as handle:
         by_key = json.load(handle)["resources"]
+    stages = stage_count()
     files = {}
     for resource in sorted(by_key):
-        ratios = by_key[resource]["stage_ratios"]
-        if len(ratios) < 2:
-            sys.exit(f"{resource} carries {len(ratios)} stage ratios; there is nothing to render")
-        images = (sourced_sprites(resource, ratios) if resource in SOURCED or resource in RECOLOURED
-                  else boulder_sprites(resource, ratios))
+        images = (sourced_sprites(resource, stages) if resource in SOURCED or resource in RECOLOURED
+                  else boulder_sprites(resource, stages))
         for stage, image in enumerate(images):
             files[os.path.join(ORE_OUT, f"{resource}_stage{stage}.png")] = image
     for name, pixels in item_sprites().items():
