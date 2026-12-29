@@ -4,6 +4,8 @@ Written for Consumers: what a mod building against Fieldworks can use, or will s
 
 ## Unreleased
 
+## 0.8.0
+
 - **Breaking:** Fieldworks requires Groundworks 0.8.0 or later, below 0.9. With it, a Stretch, such as one of ladders or chains, starts with a key of its own, `N` by default, instead of a sneak-click, and a sneak-click places the block as vanilla does (5thlayer/groundworks#89). Nothing of Fieldworks' own stretches, so its blocks and items work as before.
 
 ## 0.7.3
