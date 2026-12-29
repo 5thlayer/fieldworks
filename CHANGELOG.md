@@ -4,6 +4,8 @@ Written for Consumers: what a mod building against Fieldworks can use, or will s
 
 ## Unreleased
 
+- **Breaking:** Fieldworks requires Groundworks 0.8.0 or later, below 0.9. With it, a Stretch, such as one of ladders or chains, starts with a key of its own, `N` by default, instead of a sneak-click, and a sneak-click places the block as vanilla does (5thlayer/groundworks#89). Nothing of Fieldworks' own stretches, so its blocks and items work as before.
+
 ## 0.7.3
 
 - A pack sets an ore block's default amount, what a block no patch placed starts with, through the block data map `fieldworks:default_amount` ([#59](https://github.com/5thlayer/fieldworks/issues/59)). Fieldworks ships today's numbers in `data/fieldworks/data_maps/block/default_amount.json`; a block left without an entry starts at 1 and the reload logs it. Blocks already in the world follow a change. `default_amount` leaves the classpath `fieldworks/ore/amounts.json` and `OreCorpus.Resource`.
